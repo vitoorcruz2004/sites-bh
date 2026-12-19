@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Sites Locais</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mut:#6b7385;--line:#e3e6ec;--pri:#0f766e;--pri2:#115e59;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px;display:flex;gap:16px;align-items:center;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;color:var(--mut)}
+nav button.on{background:#e6f4f2;color:var(--pri2);font-weight:600}
+main{padding:20px;max-width:1200px;margin:auto}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:140px}textarea{width:100%;min-height:110px}
+button.b{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font:inherit}button.b:hover{background:var(--pri2)}
+button.s{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-size:13px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}th{color:var(--mut);font-weight:600;font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.kpi b{font-size:26px;display:block}.kpi span{color:var(--mut);font-size:13px}
+.kan{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:10px;overflow-x:auto}.col{background:#eef0f4;border-radius:10px;padding:8px;min-height:120px}.col h4{margin:2px 4px 8px;font-size:13px}
+.lead{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;font-size:13px}.lead b{display:block}
+.tag{display:inline-block;background:#fef3c7;color:var(--warn);border-radius:6px;padding:1px 6px;font-size:11px}.mut{color:var(--mut)}.hide{display:none}
+.msg{white-space:pre-wrap;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}
+a.wa{background:#16a34a;color:#fff;text-decoration:none;border-radius:8px;padding:6px 10px;font-size:13px;display:inline-block}
+</style>
+</head>
+<body>
+<header><h1>Painel de Sites Locais</h1>
+<nav id="nav"></nav></header>
+<main id="main"></main>
+
+<script>
+/* ============ ESTADO ============ */
+const KEY='painel-sites-v1';
+const STATUS=['novo','contatado','respondeu','proposta','fechado','perdido'];
+const NICHOS={
+ 'Barbearia / Salão':{q:['shop=hairdresser','shop=beauty','shop=barber'],cor:'#111827',acc:'#d4a017',emoji:'✂️',tag:'Estilo e cuidado para você',servs:['Corte masculino','Barba','Corte feminino','Coloração','Hidratação','Manicure']},
+ 'Restaurante / Lanchonete':{q:['amenity=restaurant','amenity=fast_food','amenity=cafe'],cor:'#7c2d12',acc:'#f59e0b',emoji:'🍽️',tag:'Comida boa, ambiente acolhedor',servs:['Almoço executivo','Pratos à la carte','Lanches','Sobremesas','Delivery','Eventos']},
+ 'Oficina mecânica':{q:['shop=car_repair'],cor:'#1e3a8a',acc:'#f97316',emoji:'🔧',tag:'Seu carro em boas mãos',servs:['Revisão completa','Freios e suspensão','Troca de óleo','Alinhamento e balanceamento','Elétrica','Diagnóstico']},
+ 'Dentista / Clínica':{q:['amenity=dentist','amenity=clinic','amenity=doctors'],cor:'#0e7490',acc:'#22d3ee',emoji:'🦷',tag:'Cuidado com atenção e carinho',servs:['Consulta e avaliação','Limpeza','Clareamento','Ortodontia','Restaurações','Urgência']},
+ 'Academia / Estúdio':{q:['leisure=fitness_centre','leisure=sports_centre'],cor:'#3b0764',acc:'#a3e635',emoji:'💪',tag:'Treine no seu ritmo',servs:['Musculação','Funcional','Aulas em grupo','Avaliação física','Personal','Planos flexíveis']},
+ 'Pet shop / Veterinário':{q:['shop=pet','amenity=veterinary'],cor:'#14532d',acc:'#fbbf24',emoji:'🐾',tag:'Quem ama, cuida',servs:['Banho e tosa','Consulta veterinária','Vacinas','Ração e acessórios','Hotelzinho','Delivery']},
+ 'Padaria / Confeitaria':{q:['shop=bakery','shop=pastry','shop=confectionery'],cor:'#78350f',acc:'#fcd34d',emoji:'🥖',tag:'Fresquinho todo dia',servs:['Pães','Bolos e tortas','Salgados','Café da manhã','Encomendas','Festas']},
+ 'Outro (genérico)':{q:['shop=*'],cor:'#1f2937',acc:'#2dd4bf',emoji:'⭐',tag:'Atendimento de confiança',servs:['Atendimento personalizado','Qualidade garantida','Preço justo','Fale conosco']}
+};
+const CIDADES={'Belo Horizonte':[-20.0,-19.78,-44.07,-43.86],'Contagem':[-19.97,-19.85,-44.14,-44.0],'Betim':[-19.99,-19.9,-44.27,-44.16]};
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.leads)return s}catch(e){}return{settings:{empresa:'V Araujo LTDA',nome:'',whats:'',pix:'',cidade:'Belo Horizonte',preco:'600',mensal:'49',ghuser:'vitoorcruz2004',ghrepo:'sites-bh'},leads:[]}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+const $=(s,r=document)=>r.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const digits=s=>String(s||'').replace(/\D/g,'');
+function waNum(p){let d=digits(p);if(!d)return'';if(d.startsWith('55'))return d;return '55'+d.replace(/^0+/,'')}
+function waLink(p,t){const n=waNum(p);return 'https://wa.me/'+n+'?text='+encodeURIComponent(t)}
+const dias=d=>Math.floor((Date.now()-new Date(d))/864e5);
+const addDias=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmtD=d=>new Date(d).toLocaleDateString('pt-BR');
+
+/* ============ NAV ============ */
+const TABS=[['dash','Visão geral'],['leads','Achar leads'],['funil','Funil'],['site','Gerar site'],['msgs','Mensagens'],['fecha','Fechamento'],['cfg','Configurações']];
+let tab='dash',sel=null;
+function nav(){$('#nav').innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}
+function go(t,id){tab=t;if(id)sel=id;nav();R[t]();window.scrollTo(0,0)}
+const leadOpts=(cur)=>S.leads.map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${esc(l.name)}</option>`).join('');
+const L=id=>S.leads.find(l=>l.id===id);
+
+const R={};
+/* ============ DASH ============ */
+R.dash=()=>{
+ const c=s=>S.leads.filter(l=>l.status===s).length;
+ const rec=S.leads.filter(l=>l.status==='fechado').reduce((a,l)=>a+(+l.valor||+S.settings.preco||0),0);
+ const due=[];
+ S.leads.filter(l=>l.contatadoEm&&['contatado','respondeu'].includes(l.status)).forEach(l=>{[3,7,14].forEach(n=>{const d=addDias(l.contatadoEm,n);const k=(l.fu||[]);if(!k.includes(n)&&d<=new Date())due.push({l,n,d})})});
+ $('#main').innerHTML=`
+ <div class="kpis"><div class="kpi"><b>${S.leads.length}</b><span>leads salvos</span></div><div class="kpi"><b>${c('contatado')+c('respondeu')}</b><span>em conversa</span></div><div class="kpi"><b>${c('proposta')}</b><span>propostas</span></div><div class="kpi"><b>${c('fechado')}</b><span>fechados</span></div><div class="kpi"><b>R$ ${rec.toLocaleString('pt-BR')}</b><span>fechado (setup)</span></div></div>
+ <div class="card"><h3>Follow-ups para hoje</h3>${due.length?`<table><tr><th>Negócio</th><th>Follow-up</th><th>Previsto</th><th></th></tr>${due.map(x=>`<tr><td>${esc(x.l.name)}</td><td>D+${x.n}</td><td>${fmtD(x.d)}</td><td><button class="s" onclick="fu('${x.l.id}',${x.n})">Abrir mensagem</button></td></tr>`).join('')}</table>`:'<p class="mut">Nada pendente. Marque leads como "contatado" para ativar a cadência D+3, D+7 e D+14.</p>'}</div>
+ <div class="card"><h3>Como usar (rotina diária, ~30 min)</h3><ol><li><b>Achar leads</b>: escolha o nicho e busque. Salve os 10 melhores (confira no Google Maps se de fato não têm site).</li><li><b>Gerar site</b>: baixe o .html de cada lead e publique (Cloudflare Pages ou Netlify Drop, grátis, arrastando o arquivo). Cole o link no lead.</li><li><b>Mensagens</b>: abre o WhatsApp com o texto pronto. Você só aperta enviar.</li><li><b>Funil</b>: mova os leads conforme as respostas.</li><li><b>Fechamento</b>: proposta, contrato e recibo prontos para imprimir em PDF.</li></ol></div>
+ <div class="card"><h3>Backup</h3><button class="s" onclick="exp()">Exportar dados (.json)</button> <label style="display:inline-block;margin-left:8px" class="s">Importar<input type="file" accept=".json" onchange="imp(event)" hidden></label></div>`};
+function exp(){dl('painel-backup.json',JSON.stringify(S,null,1),'application/json')}
+function imp(e){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=JSON.parse(t);save();go('dash')}catch(x){alert('Arquivo inválido')}})}
+function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type||'text/html'}));a.download=name;a.click()}
+
+/* ============ LEADS ============ */
+let found=[];
+R.leads=()=>{
+ $('#main').innerHTML=`<div class="card"><div class="row">
+ <div><label>Cidade</label><select id="cid">${Object.keys(CIDADES).map(c=>`<option ${c===S.settings.cidade?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div><label>Bairro (opcional, só Google)</label><input id="bairro" placeholder="ex: Savassi"></div>
+ <div><label>Nicho</label><select id="nic">${Object.keys(NICHOS).map(n=>`<option>${n}</option>`).join('')}</select></div>
+ <button class="b" onclick="buscar()">Buscar no OpenStreetMap (grátis)</button> <button class="b" style="background:#1d4ed8" onclick="buscarG()">Buscar no Google Maps (API)</button></div>
+ <p class="mut" style="margin:10px 0 0">Busca negócios com nome cadastrado e <b>sem campo de site</b>. O mapa colaborativo nem sempre está atualizado: confira cada um no Google Maps antes de abordar. Telefones aparecem só quando cadastrados.</p><div id="st" class="mut"></div></div>
+ <div class="card"><h3>Adicionar manualmente (do Google Maps)</h3><div class="row">
+ <div><label>Nome</label><input id="mn"></div><div><label>WhatsApp/telefone</label><input id="mt"></div><div><label>Endereço</label><input id="ma"></div>
+ <div><label>Nicho</label><select id="mnic">${Object.keys(NICHOS).map(n=>`<option>${n}</option>`).join('')}</select></div><button class="b" onclick="addMan()">Salvar lead</button></div></div>
+ <div id="res"></div>`;listFound()};
+async function buscar(){
+ const cid=$('#cid').value,nic=$('#nic').value;S.settings.cidade=cid;save();
+ const [s,n,w,e]=CIDADES[cid];const bb=`${s},${w},${n},${e}`;
+ const parts=NICHOS[nic].q.map(q=>{const [k,v]=q.split('=');const f=v==='*'?`["${k}"]`:`["${k}"="${v}"]`;return `nwr${f}["name"][!"website"][!"contact:website"][!"url"](${bb});`}).join('');
+ const q=`[out:json][timeout:40];(${parts});out center 300;`;
+ $('#st').textContent='Buscando...';
+ const hosts=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ let data=null;
+ for(const h of hosts){try{const r=await fetch(h,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok){data=await r.json();break}}catch(x){}}
+ if(!data){$('#st').textContent='Não consegui acessar o OpenStreetMap agora. Tente de novo em 1 minuto.';return}
+ found=data.elements.map(el=>{const t=el.tags||{};const end=[t['addr:street'],t['addr:housenumber'],t['addr:suburb']].filter(Boolean).join(', ');
+  return{id:uid(),osm:el.type+el.id,name:t.name,niche:nic,phone:t.phone||t['contact:phone']||t['contact:whatsapp']||'',addr:end,insta:t['contact:instagram']||'',hours:t.opening_hours||'',lat:el.lat||el.center?.lat,lon:el.lon||el.center?.lon,status:'novo',criado:new Date().toISOString()}});
+ found.sort((a,b)=>(b.phone?1:0)-(a.phone?1:0));
+ $('#st').textContent=found.length+' encontrados ('+found.filter(f=>f.phone).length+' com telefone).';listFound()}
+
+const BUSCA={'Barbearia / Salão':'barbearia salão de beleza','Restaurante / Lanchonete':'restaurante lanchonete','Oficina mecânica':'oficina mecânica','Dentista / Clínica':'dentista clínica','Academia / Estúdio':'academia','Pet shop / Veterinário':'pet shop','Padaria / Confeitaria':'padaria confeitaria','Outro (genérico)':'comércio local'};
+async function buscarG(){
+ const key=S.settings.gkey;if(!key){alert('Cole sua chave da API do Google em Configurações primeiro.');go('cfg');return}
+ const cid=$('#cid').value,nic=$('#nic').value;S.settings.cidade=cid;save();
+ const bairro=($('#bairro')?.value||'').trim();
+ $('#st').textContent='Buscando no Google Maps...';
+ let all=[],tok=null;
+ try{for(let i=0;i<3;i++){
+  const body={textQuery:BUSCA[nic]+' em '+(bairro?bairro+', ':'')+cid+', MG',languageCode:'pt-BR',regionCode:'BR',pageSize:20};if(tok)body.pageToken=tok;
+  const r=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.googleMapsUri,places.businessStatus,nextPageToken'},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok){$('#st').textContent='Erro do Google: '+(d.error?.message||r.status);return}
+  all=all.concat(d.places||[]);tok=d.nextPageToken;if(!tok)break}}catch(x){$('#st').textContent='Falha de rede: '+x.message;return}
+ const semSite=all.filter(p=>!p.websiteUri&&p.businessStatus!=='CLOSED_PERMANENTLY');
+ found=semSite.map(p=>({id:uid(),osm:'g'+p.id,name:p.displayName?.text,niche:nic,phone:p.nationalPhoneNumber||'',addr:(p.formattedAddress||'').replace(/, Brasil$/,''),maps:p.googleMapsUri,status:'novo',criado:new Date().toISOString()}));
+ found.sort((a,b)=>(b.phone?1:0)-(a.phone?1:0));
+ $('#st').textContent=all.length+' negócios no Google, '+found.length+' sem site ('+found.filter(f=>f.phone).length+' com telefone).';listFound()}
+function listFound(){
+ const el=$('#res');if(!el)return;if(!found.length){el.innerHTML='';return}
+ el.innerHTML=`<div class="card"><table><tr><th>Negócio</th><th>Telefone</th><th>Endereço</th><th></th></tr>${found.map(f=>`<tr><td><b>${esc(f.name)}</b><br><a href="${f.maps||'https://www.google.com/maps/search/'+encodeURIComponent(f.name+' '+S.settings.cidade)}" target="_blank">conferir no Google Maps</a></td><td>${esc(f.phone)||'<span class="mut">—</span>'}</td><td>${esc(f.addr)}</td><td><button class="s" onclick="salvar('${f.id}')">Salvar</button></td></tr>`).join('')}</table></div>`}
+function salvar(id){const f=found.find(x=>x.id===id);if(!f)return;if(S.leads.some(l=>l.osm&&l.osm===f.osm)){alert('Já salvo');return}S.leads.push(f);save();found=found.filter(x=>x.id!==id);listFound()}
+function addMan(){const n=$('#mn').value.trim();if(!n)return;S.leads.push({id:uid(),name:n,phone:$('#mt').value,addr:$('#ma').value,niche:$('#mnic').value,status:'novo',criado:new Date().toISOString()});save();alert('Salvo!');R.leads()}
+
+/* ============ FUNIL ============ */
+R.funil=()=>{
+ $('#main').innerHTML=`<div class="kan">${STATUS.map(s=>`<div class="col"><h4>${s.toUpperCase()} (${S.leads.filter(l=>l.status===s).length})</h4>${S.leads.filter(l=>l.status===s).map(l=>`<div class="lead"><b>${esc(l.name)}</b><span class="mut">${esc(l.niche||'')}</span><br>${l.phone?esc(l.phone):'<span class="tag">sem telefone</span>'}<br>
+ <select onchange="mover('${l.id}',this.value)">${STATUS.map(x=>`<option ${x===l.status?'selected':''}>${x}</option>`).join('')}</select>
+ <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap"><button class="s" onclick="go('site','${l.id}')">Site</button><button class="s" onclick="go('msgs','${l.id}')">Msg</button><button class="s" onclick="go('fecha','${l.id}')">Fechar</button><button class="s" onclick="del('${l.id}')">🗑</button></div>
+ ${l.site?`<a href="${esc(l.site)}" target="_blank" style="font-size:12px">ver site</a>`:''}</div>`).join('')}</div>`).join('')}</div>`};
+function mover(id,s){const l=L(id);l.status=s;if(s==='contatado'&&!l.contatadoEm)l.contatadoEm=new Date().toISOString();save();R.funil()}
+function del(id){if(confirm('Remover lead?')){S.leads=S.leads.filter(l=>l.id!==id);save();R.funil()}}
+
+/* ============ SITE ============ */
+function siteHTML(l){
+ const n=NICHOS[l.niche]||NICHOS['Outro (genérico)'];const w=waNum(l.phone);const me=S.settings;
+ const wa=w?`https://wa.me/${w}?text=${encodeURIComponent('Olá! Vim pelo site da '+l.name+'.')}`:'#';
+ const mapa=`https://www.google.com/maps/search/${encodeURIComponent(l.name+' '+(l.addr||'')+' '+(me.cidade||''))}`;
+ const meuwa=me.whats?`https://wa.me/${waNum(me.whats)}?text=${encodeURIComponent('Oi! Vi o site que vocês montaram para a '+l.name+' e quero ele como meu. Qual o valor?')}`:'#';
+ return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(l.name)}</title><meta name="description" content="${esc(l.name)} em ${esc(me.cidade||'')}. ${esc(n.tag)}.">
+<style>*{box-sizing:border-box}body{margin:0;font:17px/1.6 system-ui,sans-serif;color:#1f2937}.hero{background:${n.cor};color:#fff;padding:90px 20px;text-align:center}.hero h1{font-size:clamp(30px,6vw,52px);margin:10px 0}.hero p{opacity:.85;font-size:19px;max-width:560px;margin:0 auto 26px}.btn{display:inline-block;background:${n.acc};color:#111;font-weight:700;text-decoration:none;padding:14px 26px;border-radius:999px}.sec{max-width:880px;margin:auto;padding:50px 20px}.sec h2{font-size:28px;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.it{border:1px solid #e5e7eb;border-radius:14px;padding:18px;font-weight:600}.it:before{content:"✓ ";color:${n.cor}}footer{background:#f3f4f6;text-align:center;padding:30px 20px;color:#6b7280;font-size:14px}.mine{position:fixed;right:14px;bottom:14px;background:#fff;border:2px solid ${n.cor};color:${n.cor};padding:10px 14px;border-radius:12px;font:600 13px system-ui;text-decoration:none;box-shadow:0 4px 14px #0003}</style></head><body>
+<section class="hero"><div style="font-size:54px">${n.emoji}</div><h1>${esc(l.name)}</h1><p>${esc(n.tag)} em ${esc(me.cidade||'sua cidade')}.</p>${w?`<a class="btn" href="${wa}">Chamar no WhatsApp</a>`:''}</section>
+<section class="sec"><h2>O que oferecemos</h2><div class="grid">${n.servs.map(s=>`<div class="it">${esc(s)}</div>`).join('')}</div></section>
+<section class="sec" style="padding-top:0"><h2>Onde estamos</h2><p>${l.addr?esc(l.addr)+'<br>':''}${esc(me.cidade||'')}${l.hours?'<br>Horário: '+esc(l.hours):''}${l.phone?'<br>Contato: '+esc(l.phone):''}</p><a class="btn" style="background:${n.cor};color:#fff" href="${mapa}">Ver no mapa</a></section>
+<footer>© ${new Date().getFullYear()} ${esc(l.name)}${l.insta?' · Instagram: '+esc(l.insta):''}</footer>
+${me.whats?`<a class="mine" href="${meuwa}">Quero este site para mim</a>`:''}</body></html>`}
+R.site=()=>{
+ if(!sel&&S.leads[0])sel=S.leads[0].id;const l=L(sel);
+ $('#main').innerHTML=`<div class="card"><div class="row"><div><label>Lead</label><select onchange="sel=this.value;R.site()">${leadOpts(sel)}</select></div>
+ ${l?`<div><label>Nicho do template</label><select onchange="L(sel).niche=this.value;save();R.site()">${Object.keys(NICHOS).map(n=>`<option ${n===l.niche?'selected':''}>${n}</option>`).join('')}</select></div>
+ <button class="b" onclick="dl('${slug(l.name)}.html',siteHTML(L(sel)))">Baixar site (.html)</button>
+ <button class="b" style="background:#1d4ed8" onclick="publicar(sel)">Publicar no GitHub Pages</button>
+ <button class="s" onclick="publicarTodos()">Publicar todos</button>
+ <button class="s" onclick="dlTodos()">Baixar todos (.html)</button></div>
+ <div class="row" style="margin-top:12px"><div style="flex:1"><label>Link do site publicado (cole depois de subir)</label><input style="width:100%" value="${esc(l.site||'')}" onchange="L(sel).site=this.value;save()" placeholder="https://..."></div></div></div>
+ <div class="card" style="padding:0;overflow:hidden"><iframe style="width:100%;height:620px;border:0" srcdoc="${esc(siteHTML(l))}"></iframe></div>`:'</div></div><p class="mut">Salve um lead primeiro.</p>'}`};
+const slug=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'site';
+function dlTodos(){S.leads.forEach((l,i)=>setTimeout(()=>dl(slug(l.name)+'.html',siteHTML(l)),i*400))}
+
+
+/* ============ PUBLICAR (GitHub Pages) ============ */
+async function publicar(id,silent){
+ const s=S.settings,l=L(id);const tk=s.ghtoken,u=s.ghuser||'vitoorcruz2004',rp=s.ghrepo||'sites-bh';
+ if(!tk){alert('Cole o token do GitHub em Configurações primeiro.');go('cfg');return false}
+ const path='sites/'+slug(l.name)+'/index.html';const api=`https://api.github.com/repos/${u}/${rp}/contents/${path}`;
+ const H={Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'};
+ try{
+  let sha;const g=await fetch(api,{headers:H});if(g.ok)sha=(await g.json()).sha;
+  const body={message:'site '+l.name,content:btoa(unescape(encodeURIComponent(siteHTML(l)))),...(sha?{sha}:{})};
+  const r=await fetch(api,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const d=await r.json();alert('Erro GitHub: '+(d.message||r.status));return false}
+  l.site=`https://${u}.github.io/${rp}/sites/${slug(l.name)}/`;save();
+  if(!silent){alert('Publicado! Pode levar 1 a 2 minutos para o link abrir.\n'+l.site);R.site()}return true
+ }catch(x){alert('Falha de rede: '+x.message);return false}}
+async function publicarTodos(){let n=0;for(const l of S.leads){if(await publicar(l.id,true))n++}alert(n+' site(s) publicados. Os links já estão salvos nos leads.');R.site()}
+
+/* ============ MENSAGENS ============ */
+function msgs(l){
+ const me=S.settings,nome=me.nome||'[seu nome]',emp=me.empresa||'';const link=l.site||'[link do site]';
+ return{
+ 1:`Oi, tudo bem? Aqui é o ${nome}, da ${emp}. Vi que a ${l.name} ainda não tem site, então montei um de exemplo para vocês, sem compromisso:\n${link}\nSe gostarem, eu ajusto com suas fotos, horários e serviços. Posso te explicar rapidinho?`,
+ 3:`Oi! Passando só para saber se você conseguiu ver o site que fiz para a ${l.name}: ${link}\nQualquer ajuste que quiser, eu faço.`,
+ 7:`Oi, ${nome} aqui de novo. Quem pesquisa "${(l.niche||'').split(' /')[0].toLowerCase()} perto de mim" no Google costuma escolher quem tem site e contato fácil. O da ${l.name} está pronto: ${link}\nTem interesse? Posso ver o valor com você.`,
+ 14:`Oi! Última mensagem para não incomodar. O site da ${l.name} continua à disposição: ${link}\nSe um dia fizer sentido, é só me chamar. Abraço!`,
+ obj_preco:`Entendo. O valor é único: R$ ${me.preco||'600'} para criar e publicar, e depois R$ ${me.mensal||'49'}/mês só se quiser que eu cuide de hospedagem e ajustes. Sem fidelidade.`,
+ obj_tempo:`Sem problema, vocês não precisam fazer nada. Me mande fotos, horário e serviços por aqui mesmo que eu monto tudo e entrego em até 3 dias.`,
+ obj_ja:`Legal! Se já tem um site, posso dar uma olhada e sugerir melhorias sem custo. Se tiver só Instagram, o site ajuda a aparecer no Google, coisa que o Instagram não faz.`}}
+R.msgs=()=>{
+ if(!sel&&S.leads[0])sel=S.leads[0].id;const l=L(sel);
+ if(!l){$('#main').innerHTML='<p class="mut">Salve um lead primeiro.</p>';return}
+ const M=msgs(l);
+ const blk=(t,k)=>`<div class="card"><h3>${t}</h3><div class="msg">${esc(M[k])}</div><div style="margin-top:8px;display:flex;gap:8px">${l.phone?`<a class="wa" target="_blank" href="${waLink(l.phone,M[k])}" onclick="marca('${l.id}',${/^\d+$/.test(k)?k:0})">Abrir no WhatsApp</a>`:'<span class="tag">lead sem telefone</span>'}<button class="s" onclick="navigator.clipboard.writeText(msgs(L(sel))['${k}'])">Copiar</button></div></div>`;
+ $('#main').innerHTML=`<div class="card"><label>Lead</label><select onchange="sel=this.value;R.msgs()">${leadOpts(sel)}</select> <span class="mut">Preencha seu nome e WhatsApp em Configurações.</span></div>`+
+ blk('Primeiro contato','1')+blk('Follow-up D+3','3')+blk('Follow-up D+7','7')+blk('Follow-up D+14 (despedida)','14')+blk('Objeção: está caro','obj_preco')+blk('Objeção: sem tempo','obj_tempo')+blk('Objeção: já tenho Instagram/site','obj_ja')};
+function marca(id,n){const l=L(id);if(n===1||n===0&&!l.contatadoEm){if(!l.contatadoEm)l.contatadoEm=new Date().toISOString();if(l.status==='novo')l.status='contatado'}else{l.fu=[...(l.fu||[]),n]}save()}
+function fu(id,n){sel=id;tab='msgs';nav();R.msgs();const l=L(id);l.fu=[...(l.fu||[]),n];save()}
+
+/* ============ FECHAMENTO ============ */
+R.fecha=()=>{
+ if(!sel&&S.leads[0])sel=S.leads[0].id;const l=L(sel);
+ if(!l){$('#main').innerHTML='<p class="mut">Salve um lead primeiro.</p>';return}
+ const me=S.settings;
+ $('#main').innerHTML=`<div class="card"><div class="row"><div><label>Lead</label><select onchange="sel=this.value;R.fecha()">${leadOpts(sel)}</select></div>
+ <div><label>Valor do setup (R$)</label><input id="val" value="${esc(l.valor||me.preco||'600')}" onchange="L(sel).valor=this.value;save()"></div>
+ <div><label>Mensalidade (R$, 0 = nenhuma)</label><input id="men" value="${esc(l.mensal??me.mensal??'49')}" onchange="L(sel).mensal=this.value;save()"></div>
+ <div><label>Nome do dono / CPF-CNPJ</label><input id="dono" value="${esc(l.dono||'')}" onchange="L(sel).dono=this.value;save()" style="min-width:220px"></div></div>
+ <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="b" onclick="doc('proposta')">Proposta</button><button class="b" onclick="doc('contrato')">Contrato</button><button class="b" onclick="doc('recibo')">Recibo/Cobrança Pix</button><button class="s" onclick="mover2('fechado')">Marcar como fechado</button></div>
+ <p class="mut">Abre em nova aba pronta para imprimir ou salvar em PDF (Ctrl+P). Contrato é um modelo simples: peça revisão de um advogado antes de usar em escala. Emita a nota fiscal de serviço (NFS-e) da sua empresa na prefeitura.</p></div>`};
+function mover2(s){L(sel).status=s;save();alert('Marcado como fechado')}
+function doc(tipo){
+ const l=L(sel),me=S.settings,v=+(l.valor||me.preco||0),m=+(l.mensal??me.mensal??0),hoje=new Date().toLocaleDateString('pt-BR');
+ const r=n=>'R$ '+(+n).toLocaleString('pt-BR',{minimumFractionDigits:2});
+ const corpo={
+ proposta:`<h1>Proposta Comercial</h1><p><b>Para:</b> ${esc(l.name)} ${l.dono?'('+esc(l.dono)+')':''}<br><b>De:</b> ${esc(me.empresa)} ${esc(me.nome)}<br><b>Data:</b> ${hoje}</p><h3>O que está incluído</h3><ul><li>Site profissional de uma página, adaptado ao seu negócio, responsivo para celular</li><li>Botão de WhatsApp, mapa, horários e serviços</li><li>Publicação com endereço na internet</li><li>1 rodada de ajustes com suas fotos e textos</li></ul><h3>Investimento</h3><p>Criação e publicação: <b>${r(v)}</b> (pagamento único).${m?`<br>Manutenção e hospedagem (opcional): <b>${r(m)}/mês</b>, sem fidelidade.`:''}</p><p>Prazo de entrega: até 3 dias úteis após o envio do material.<br>Pagamento via Pix${me.pix?': chave '+esc(me.pix):''}.</p>`,
+ contrato:`<h1>Contrato de Prestação de Serviços</h1><p><b>CONTRATADA:</b> ${esc(me.empresa)}, representada por ${esc(me.nome)}.<br><b>CONTRATANTE:</b> ${esc(l.name)} ${l.dono?'– '+esc(l.dono):''}.</p><p><b>1. Objeto.</b> Criação e publicação de site de uma página para a CONTRATANTE.</p><p><b>2. Valor.</b> ${r(v)} pagos à vista via Pix${m?`, mais mensalidade opcional de ${r(m)} para hospedagem e ajustes, que pode ser cancelada a qualquer momento`:''}.</p><p><b>3. Prazo.</b> Entrega em até 3 dias úteis após o recebimento do material (fotos, textos, horários).</p><p><b>4. Ajustes.</b> Estão incluídos 1 rodada de ajustes. Alterações adicionais serão orçadas à parte.</p><p><b>5. Conteúdo.</b> A CONTRATANTE declara ter direito de uso sobre textos e imagens fornecidos.</p><p><b>6. Propriedade.</b> Após o pagamento, o site e seu conteúdo pertencem à CONTRATANTE.</p><p><b>7. Cancelamento.</b> Qualquer parte pode encerrar a mensalidade com aviso de 30 dias.</p><p><b>8. Foro.</b> Belo Horizonte/MG.</p><p>${hoje}</p><br><p>______________________ CONTRATADA &nbsp;&nbsp;&nbsp;&nbsp; ______________________ CONTRATANTE</p>`,
+ recibo:`<h1>Cobrança / Recibo</h1><p><b>Nº:</b> ${new Date().getFullYear()}-${String(S.leads.indexOf(l)+1).padStart(3,'0')}<br><b>Data:</b> ${hoje}<br><b>Prestador:</b> ${esc(me.empresa)}<br><b>Cliente:</b> ${esc(l.name)} ${l.dono?'– '+esc(l.dono):''}</p><table style="width:100%;border-collapse:collapse"><tr><th align="left" style="border-bottom:1px solid #000">Descrição</th><th align="right" style="border-bottom:1px solid #000">Valor</th></tr><tr><td>Criação e publicação de site</td><td align="right">${r(v)}</td></tr></table><h3>Total: ${r(v)}</h3><p>Pagamento via Pix${me.pix?'<br>Chave: <b>'+esc(me.pix)+'</b>':''}</p><p style="font-size:12px">Este documento não substitui a nota fiscal de serviço (NFS-e).</p>`}[tipo];
+ const w=window.open('','_blank');w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>${tipo}</title><body style="font:15px/1.6 system-ui;max-width:720px;margin:40px auto;padding:0 20px">${corpo}<br><button onclick="print()">Imprimir / PDF</button></body>`);w.document.close()}
+
+/* ============ CONFIG ============ */
+R.cfg=()=>{const s=S.settings;
+ const f=(k,t,ph)=>`<div><label>${t}</label><input value="${esc(s[k]||'')}" placeholder="${ph||''}" onchange="S.settings.${k}=this.value;save()" style="min-width:240px"></div>`;
+ $('#main').innerHTML=`<div class="card"><h3>Seus dados (usados nas mensagens, sites e documentos)</h3><div class="row">${f('empresa','Empresa')}${f('nome','Seu nome','Vitor')}${f('whats','Seu WhatsApp (com DDD)','31 9...')}${f('pix','Chave Pix')}${f('preco','Preço do setup (R$)')}${f('mensal','Mensalidade (R$)')}${f('gkey','Chave API Google Places','AIza...')}${f('ghuser','Usuário GitHub','vitoorcruz2004')}${f('ghrepo','Repositório dos sites','sites-bh')}${f('ghtoken','Token GitHub (só deste repo)','github_pat_...')}</div><p class="mut">Como pegar a chave: console.cloud.google.com → novo projeto → ativar "Places API (New)" → Credenciais → Criar chave de API → restringir a essa API. Defina um limite de gasto no Billing.<br>Token GitHub: github.com/settings/personal-access-tokens/new → Repository access: <b>Only select repositories</b> → sites-bh → Permissions → <b>Contents: Read and write</b>.</p><p class="mut">Tudo fica salvo só neste navegador. Use Exportar na Visão geral para fazer backup.</p></div>`};
+
+nav();R.dash();
+</script>
+</body>
+</html>
