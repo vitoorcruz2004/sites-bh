@@ -51,7 +51,8 @@ function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 const $=(s,r=document)=>r.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const digits=s=>String(s||'').replace(/\D/g,'');
-function waNum(p){let d=digits(p);if(!d)return'';if(d.startsWith('55'))return d;return '55'+d.replace(/^0+/,'')}
+function bestPhone(p){const a=String(p||'').split(/[;,\/]/).map(x=>x.trim()).filter(Boolean);const nat=x=>digits(x).replace(/^55/,'');return a.find(x=>nat(x).length===11)||a[0]||''}
+function waNum(p){let d=digits(bestPhone(p));if(!d)return'';if(d.startsWith('55'))return d;return '55'+d.replace(/^0+/,'')}
 function waLink(p,t){const n=waNum(p);return 'https://wa.me/'+n+'?text='+encodeURIComponent(t)}
 const dias=d=>Math.floor((Date.now()-new Date(d))/864e5);
 const addDias=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -105,7 +106,8 @@ async function buscar(){
  for(const h of hosts){try{const r=await fetch(h,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok){data=await r.json();break}}catch(x){}}
  if(!data){$('#st').textContent='Não consegui acessar o OpenStreetMap agora. Tente de novo em 1 minuto.';return}
  found=data.elements.map(el=>{const t=el.tags||{};const end=[t['addr:street'],t['addr:housenumber'],t['addr:suburb']].filter(Boolean).join(', ');
-  return{id:uid(),osm:el.type+el.id,name:t.name,niche:nic,phone:t.phone||t['contact:phone']||t['contact:whatsapp']||'',addr:end,insta:t['contact:instagram']||'',hours:t.opening_hours||'',lat:el.lat||el.center?.lat,lon:el.lon||el.center?.lon,status:'novo',criado:new Date().toISOString()}});
+  return{id:uid(),osm:el.type+el.id,name:t.name,niche:nic,phone:bestPhone(t['contact:whatsapp']||t.phone||t['contact:phone']||''),addr:end,insta:t['contact:instagram']||'',hours:t.opening_hours||'',lat:el.lat||el.center?.lat,lon:el.lon||el.center?.lon,status:'novo',criado:new Date().toISOString()}});
+ {const seen=new Set();found=found.filter(f=>{const k=(f.name+'|'+f.addr).toLowerCase();if(seen.has(k))return false;seen.add(k);return true})}
  found.sort((a,b)=>(b.phone?1:0)-(a.phone?1:0));
  $('#st').textContent=found.length+' encontrados ('+found.filter(f=>f.phone).length+' com telefone).';listFound()}
 
